@@ -20,6 +20,8 @@ const { startClipReminder } = require('./clips-reminder');
 const { startLivePixWebhook } = require('./webhook-livepix');
 const { startDashboard } = require('./dashboard');
 const { backupState, buildSummary } = require('./session');
+const { attachPanelIpc } = require('./panel-ipc');
+const twitchAuth = require('./twitch-auth');
 
 const username = (process.env.TWITCH_USERNAME || '').toLowerCase().trim();
 const password = (process.env.TWITCH_OAUTH || '').trim();
@@ -80,6 +82,27 @@ if (typeof cooldownSweeper.unref === 'function') cooldownSweeper.unref();
 state.get();
 visitors.startSession();
 
+// contadores → OBS sempre que mudarem (chat, painel, !proximo, reset…)
+{
+  let lastCounters = JSON.stringify(state.get().counters || {});
+  let pending = null;
+  state.onChange((st) => {
+    const now = JSON.stringify(st.counters || {});
+    if (now === lastCounters) return;
+    lastCounters = now;
+    clearTimeout(pending);
+    // junta cliques rápidos num só envio
+    pending = setTimeout(() => {
+      obs.syncCounters().then((r) => {
+        if (r && r.ok === false && r.error !== 'OBS offline') ui.warn(`OBS contadores: ${r.error}`);
+      });
+    }, 150);
+  });
+}
+
+// painel Hallownest (só quando iniciado por ele)
+if (attachPanelIpc({ log: (m) => ui.info(m) }).active) ui.info('Painel Hallownest ligado (botões de contador)');
+
 ui.banner({
   channel,
   bot: username,
@@ -92,7 +115,8 @@ if (process.env.DEBUG === '1') ui.themePreview();
 const client = new tmi.Client({
   options: { debug: process.env.DEBUG === '1' },
   connection: { reconnect: true, secure: true },
-  identity: { username, password },
+  // função: cada (re)conexão usa o token mais recente (renovação automática)
+  identity: { username, password: twitchAuth.chatPassword },
   channels: [channel]
 });
 
@@ -140,7 +164,7 @@ client.on('connected', (addr, port) => {
 
   startFollowListener({
     clientId: (process.env.TWITCH_CLIENT_ID || '').trim(),
-    oauth: password,
+    oauth: process.env.TWITCH_OAUTH || password,
     channelLogin: channel,
     say
   })
@@ -298,11 +322,14 @@ client.on('reconnect', () => {
   ui.info('A reconectar…');
 });
 
-client.connect().catch((err) => {
-  ui.err(`Falha ao conectar: ${err.message}`);
-  console.error('  Confere username, oauth (chat:read + chat:edit).');
-  process.exit(1);
-});
+// renova o token antes de entrar no chat (se a renovação automática estiver configurada)
+twitchAuth.start(ui).finally(() =>
+  client.connect().catch((err) => {
+    ui.err(`Falha ao conectar: ${err.message}`);
+    console.error('  Confere username, oauth (chat:read + chat:edit).');
+    process.exit(1);
+  })
+);
 
 async function shutdown() {
   console.log('');
@@ -318,6 +345,7 @@ async function shutdown() {
     }
   }
   try {
+    twitchAuth.stop();
     clipRem?.stop?.();
     webhook?.stop?.();
     dash?.stop?.();

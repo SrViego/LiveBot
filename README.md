@@ -132,3 +132,21 @@ Sub/bits/raid (IRC) · follow (EventSub) · PIX (chat/mod/webhook)
 ---
 
 🕯️ *O fogo está aceso. Bom stream no hall.*
+
+---
+
+## Painel Hallownest
+
+Iniciado pelo painel (`../Painel`), o LiveBot ganha um canal IPC (`src/panel-ipc.js`, sem portas):
+botões **+ / − / zerar** nos contadores, que valem na hora no chat e no OBS.
+
+### Contadores no OBS
+`data/obs-scenes.json` → `counters: { morte: { source, format } … }` (`{n}` = número).
+Atualiza ao conectar e a cada mudança (chat, painel, `!proximo`). Configurável no painel (Ajustes → Cenas do OBS).
+Há também um overlay animado (fonte de navegador) servido pelo painel: `http://127.0.0.1:7777/overlay`.
+
+### Token que se renova sozinho
+Com `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET` + `TWITCH_REFRESH_TOKEN` no `.env`, `src/twitch-auth.js`
+renova o token antes de entrar no chat e a cada 20 min (quando faltar < 1h) e grava o novo no `.env`.
+O refresh token é gerado pelo painel (card *Token da Twitch* → *ligar renovação automática*).
+
