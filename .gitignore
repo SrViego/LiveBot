@@ -7,3 +7,7 @@ data/memory.json
 
 # backups de sessão
 data/backups/
+
+# config do chat feita no painel (pessoal) e registro da moderação (tem nomes de pessoas)
+data/chat-settings.json
+data/modlog.json

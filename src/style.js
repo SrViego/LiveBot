@@ -124,27 +124,38 @@ function obsNote(base, obsResult) {
   return base;
 }
 
-function helpPublic(customNames = []) {
-  const core =
-    '!jogo !jogos !morte !win !stats !meta !pedido !pedidos !hype !lurk !citacao !oi !pix !apoios';
-  const filtered = customNames.filter(
-    (n) =>
-      !['pix', 'donate', 'doar', 'cafe', 'apoio'].includes(String(n).toLowerCase())
-  );
-  const extra = filtered.length
-    ? ` · ${filtered.map((n) => `!${n}`).join(' ')}`
-    : '';
-  return say(
-    `Comandos: ${core}${extra} · mods: !setjogo !proximo !poll !so !obrigado`,
-    { icon: ICONS.brand }
-  );
+/** Placeholders do commands.json de exemplo — não anunciar até serem editados. */
+const PLACEHOLDER_RE = /SEU_CONVITE|edita data\/commands\.json/i;
+
+/**
+ * Lista pública do !comandos: só o que qualquer espectador pode usar.
+ * Esconde personalizados só de VIP/mod e os que ainda têm texto de exemplo.
+ * Comandos de mod ficam no !comandos mod.
+ */
+const PUBLIC_ORDER = ['jogo', 'jogos', 'morte', 'win', 'stats', 'meta', 'pedido', 'pedidos', 'hype', 'lurk', 'citacao', 'oi', 'pix', 'apoios'];
+const MOD_ORDER = ['setjogo', 'setlista', 'proximo', 'setmeta 50/100', 'meta+ n', 'proximopedido', 'poll A|B', 'pred A|B', 'so', 'brb', 'cena', 'obrigado'];
+
+/** disabled: nomes canônicos desligados no painel */
+function helpPublic(custom = {}, { mod = false, disabled = [] } = {}) {
+  const off = new Set(disabled);
+  const core = PUBLIC_ORDER.filter((n) => !off.has(n)).map((n) => `!${n}`).join(' ');
+  const extraNames = Object.entries(custom)
+    .filter(([name, def]) => {
+      if (!def || !def.response) return false;
+      if (def.vip || def.subOnly || def.subscriber || def.mod || def.modOnly) return false;
+      if (PLACEHOLDER_RE.test(def.response)) return false;
+      return !['pix', 'donate', 'doar', 'cafe', 'apoio'].includes(String(name).toLowerCase());
+    })
+    .map(([name]) => `!${name}`);
+  const extra = extraNames.length ? ` · ${extraNames.join(' ')}` : '';
+  const modHint = mod ? ' · mods: !comandos mod' : '';
+  return say(`Comandos: ${core || '—'}${extra}${modHint}`, { icon: ICONS.brand });
 }
 
-function helpMod() {
-  return say(
-    'Mods: !setjogo !setlista !proximo !setmeta 50/100 !meta+ n !pedido next !poll A|B !pred A|B !so !brb !cena !obrigado',
-    { icon: ICONS.star }
-  );
+function helpMod({ disabled = [] } = {}) {
+  const off = new Set(disabled);
+  const list = MOD_ORDER.filter((n) => !off.has(n.split(' ')[0])).map((n) => `!${n}`).join(' ');
+  return say(`Mods: ${list || '—'}`, { icon: ICONS.star });
 }
 
 function progressBar(current, target, width = 10) {

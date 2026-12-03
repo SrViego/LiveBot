@@ -12,9 +12,9 @@
     "aliases": ["quando", "agenda"],
     "response": "Lives quando o mapa permitir — ativa a notificação! Agora: {jogo}"
   },
-  "morgana": {
-    "aliases": ["botdc"],
-    "response": "No Discord a Morgana tem padaria e Pokémon. Aqui no Twitch é o LiveBot do hall."
+  "hornet": {
+    "aliases": ["botdc", "morgana"],
+    "response": "No Discord a Hornet tem padaria e Pokémon. Aqui no Twitch é o Knight do hall."
   },
   "hallownest": {
     "aliases": ["hk", "hollow"],

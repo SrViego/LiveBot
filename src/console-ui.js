@@ -18,7 +18,7 @@ function banner({ channel, bot, game, obsLine, prefix }) {
   console.log('');
   console.log(border);
   console.log(
-    `${t.brand}  ✦ LiveBot${R}${t.muted}  ·  ${t.name}${R}${t.muted}  ·  v${version}${R}`
+    `${t.brand}  ✦ ${(process.env.BOT_NAME || '').trim() || 'LiveBot'}${R}${t.muted}  ·  ${t.name}${R}${t.muted}  ·  v${version}${R}`
   );
   console.log(soft);
   row(t, 'canal', `#${channel}`, 'primary');
