@@ -13,6 +13,7 @@ const alerts = require('./alerts');
 const { bumpThanks } = require('./events-twitch');
 const twitchApi = require('./twitch-api');
 const { formatMeta } = require('./session');
+const chatSettings = require('./chat-settings');
 
 const commandsFile = path.join(__dirname, '..', 'data', 'commands.json');
 
@@ -108,7 +109,7 @@ async function handleBuiltin(cmd, ctx) {
     case 'ajuda':
     case 'help': {
       if (sub === 'mod' || sub === 'mods') {
-        return { text: S.helpMod() };
+        return { text: S.helpMod({ disabled: chatSettings.load().commands.disabled }) };
       }
       if (sub === 'tema' || sub === 'theme' || sub === 'temas') {
         const cur = resolveThemeName();
@@ -123,7 +124,7 @@ async function handleBuiltin(cmd, ctx) {
         };
       }
       return {
-        text: S.helpPublic(Object.keys(loadCustom()))
+        text: S.helpPublic(loadCustom(), { mod: Boolean(ctx.mod), disabled: chatSettings.load().commands.disabled })
       };
     }
 
@@ -136,7 +137,7 @@ async function handleBuiltin(cmd, ctx) {
         .join(' · ');
       return {
         text: S.say(
-          `Cores do LiveBot (PC): ${list}. Muda com LIVEBOT_THEME= no .env e reinicia.`,
+          `Cores do ${(process.env.BOT_NAME || '').trim() || 'LiveBot'} (PC): ${list}. Muda com LIVEBOT_THEME= no .env e reinicia.`,
           { icon: '🎨' }
         )
       };

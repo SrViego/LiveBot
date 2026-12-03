@@ -20,6 +20,12 @@ const { startClipReminder } = require('./clips-reminder');
 const { startLivePixWebhook } = require('./webhook-livepix');
 const { startDashboard } = require('./dashboard');
 const { backupState, buildSummary } = require('./session');
+const { attachPanelIpc, notifyPanel } = require('./panel-ipc');
+const moderation = require('./moderation');
+const catalog = require('./catalog');
+const chatSettings = require('./chat-settings');
+const autoMessages = require('./auto-messages');
+const twitchAuth = require('./twitch-auth');
 
 const username = (process.env.TWITCH_USERNAME || '').toLowerCase().trim();
 const password = (process.env.TWITCH_OAUTH || '').trim();
@@ -62,6 +68,7 @@ let followWs = null;
 let clipRem = null;
 let webhook = null;
 let dash = null;
+let autoMsg = null;
 
 // limpeza periódica dos mapas de cooldown (evita crescer sem limite em lives longas)
 const COOLDOWN_SWEEP_MS = 5 * 60 * 1000;
@@ -80,6 +87,27 @@ if (typeof cooldownSweeper.unref === 'function') cooldownSweeper.unref();
 state.get();
 visitors.startSession();
 
+// contadores → OBS sempre que mudarem (chat, painel, !proximo, reset…)
+{
+  let lastCounters = JSON.stringify(state.get().counters || {});
+  let pending = null;
+  state.onChange((st) => {
+    const now = JSON.stringify(st.counters || {});
+    if (now === lastCounters) return;
+    lastCounters = now;
+    clearTimeout(pending);
+    // junta cliques rápidos num só envio
+    pending = setTimeout(() => {
+      obs.syncCounters().then((r) => {
+        if (r && r.ok === false && r.error !== 'OBS offline') ui.warn(`OBS contadores: ${r.error}`);
+      });
+    }, 150);
+  });
+}
+
+// painel Hallownest (só quando iniciado por ele)
+if (attachPanelIpc({ log: (m) => ui.info(m) }).active) ui.info('Painel Hallownest ligado (botões de contador)');
+
 ui.banner({
   channel,
   bot: username,
@@ -92,7 +120,8 @@ if (process.env.DEBUG === '1') ui.themePreview();
 const client = new tmi.Client({
   options: { debug: process.env.DEBUG === '1' },
   connection: { reconnect: true, secure: true },
-  identity: { username, password },
+  // função: cada (re)conexão usa o token mais recente (renovação automática)
+  identity: { username, password: twitchAuth.chatPassword },
   channels: [channel]
 });
 
@@ -140,7 +169,7 @@ client.on('connected', (addr, port) => {
 
   startFollowListener({
     clientId: (process.env.TWITCH_CLIENT_ID || '').trim(),
-    oauth: password,
+    oauth: process.env.TWITCH_OAUTH || password,
     channelLogin: channel,
     say
   })
@@ -150,6 +179,8 @@ client.on('connected', (addr, port) => {
     .catch((err) => ui.warn(`Follow listener: ${err.message}`));
 
   clipRem = startClipReminder({ say });
+  autoMsg?.stop?.();
+  autoMsg = autoMessages.start({ say: (t) => say(S.say(t, { icon: S.ICONS.brand })) });
   webhook = startLivePixWebhook({ say });
   dash = startDashboard(() => ({ messagesHandled, startedAt }));
 
@@ -190,6 +221,27 @@ client.on('message', async (ch, tags, message, self) => {
   const uid = tags['user-id'] || tags.username;
   const mod = isMod(tags);
   const vip = isSubOrVip(tags);
+  autoMessages.noteLine();
+
+  // moderação automática primeiro (palavras, bots de viewer, links)
+  try {
+    const handled = await moderation.handle({
+      text: message,
+      tags,
+      mod,
+      subOrVip: vip,
+      say: (t) => say(S.say(t, { icon: S.ICONS.warn })),
+      onLog: (e) => {
+        const how = { delete: 'apagou', timeout: 'timeout', ban: 'baniu' }[e.action];
+        if (e.ok) ui.warn(`🛡 ${how} ${e.user}: ${e.reason}`);
+        else ui.err(`🛡 não consegui (${how} ${e.user}): ${e.error}`);
+        notifyPanel({ type: 'modlog', entry: e });
+      }
+    });
+    if (handled) return;
+  } catch (err) {
+    ui.err(`moderação: ${err.message}`);
+  }
 
   // visitantes / Xª visita (1 anúncio por sessão de bot)
   if (uid && !message.startsWith(PREFIX) && !mod) {
@@ -246,6 +298,9 @@ client.on('message', async (ch, tags, message, self) => {
   const parts = body.split(/\s+/);
   const name = parts[0].toLowerCase();
   const args = parts.slice(1);
+  // comando nativo desligado no painel (Knight → Chat → Comandos)
+  const canon = catalog.canonical(name);
+  if (canon && chatSettings.isDisabled(canon)) return;
 
   const now = Date.now();
   // cooldown global por comando
@@ -298,11 +353,14 @@ client.on('reconnect', () => {
   ui.info('A reconectar…');
 });
 
-client.connect().catch((err) => {
-  ui.err(`Falha ao conectar: ${err.message}`);
-  console.error('  Confere username, oauth (chat:read + chat:edit).');
-  process.exit(1);
-});
+// renova o token antes de entrar no chat (se a renovação automática estiver configurada)
+twitchAuth.start(ui).finally(() =>
+  client.connect().catch((err) => {
+    ui.err(`Falha ao conectar: ${err.message}`);
+    console.error('  Confere username, oauth (chat:read + chat:edit).');
+    process.exit(1);
+  })
+);
 
 async function shutdown() {
   console.log('');
@@ -318,7 +376,9 @@ async function shutdown() {
     }
   }
   try {
+    twitchAuth.stop();
     clipRem?.stop?.();
+    autoMsg?.stop?.();
     webhook?.stop?.();
     dash?.stop?.();
     if (followWs && followWs.readyState === 1) followWs.close();

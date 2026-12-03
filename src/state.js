@@ -74,8 +74,23 @@ function get() {
   return get._cache;
 }
 
+/** avisados depois de cada persist() (OBS, painel…) */
+const listeners = new Set();
+function onChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
 function persist() {
-  save(get());
+  const st = get();
+  save(st);
+  for (const fn of listeners) {
+    try {
+      fn(st);
+    } catch {
+      /* um ouvinte com erro não derruba o bot */
+    }
+  }
 }
 
 function setGame(name) {
@@ -113,6 +128,7 @@ module.exports = {
   save,
   get,
   persist,
+  onChange,
   setGame,
   formatPlaylist,
   defaultState

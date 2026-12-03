@@ -7,13 +7,14 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "lint": "eslint .",
-    "check": "node -e \"for (const f of require('fs').readdirSync('src')) if (f.endsWith('.js')) require('child_process').execFileSync(process.execPath, ['--check', 'src/' + f], { stdio: 'inherit' })\""
+    "check": "node -e \"for (const f of require('fs').readdirSync('src')) if (f.endsWith('.js')) require('child_process').execFileSync(process.execPath, ['--check', 'src/' + f], { stdio: 'inherit' })\"",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",
     "obs-websocket-js": "^5.0.8",
     "tmi.js": "^1.8.5",
-    "ws": "^8.21.1"
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=20"

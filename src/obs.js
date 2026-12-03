@@ -79,6 +79,9 @@ async function connect() {
       await obs.connect(url, password || undefined);
       connected = true;
       console.log(`[obs] conectado em ${url}`);
+      // mostra os contadores atuais assim que liga
+      lastCounterText.clear();
+      setImmediate(() => syncCounters().catch(() => {}));
 
       obs.on('ConnectionClosed', () => {
         connected = false;
@@ -130,6 +133,57 @@ async function setScene(sceneName) {
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }
+}
+
+/** Troca o texto de uma fonte de texto do OBS (GDI+ no Windows, FreeType no Linux/macOS). */
+async function setInputText(inputName, text) {
+  if (!(await ensure())) return { ok: false, error: 'OBS offline' };
+  try {
+    await obs.call('SetInputSettings', { inputName, inputSettings: { text: String(text ?? '') }, overlay: true });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}
+
+/* ── contadores na tela ──────────────────────────────────────────────
+ * data/obs-scenes.json:
+ *   "counters": {
+ *     "morte": { "source": "Mortes", "format": "💀 {n}" },
+ *     "win":   { "source": "Wins",   "format": "🏆 {n}" },
+ *     "hype":  { "source": "",       "format": "🔥 {n}" }
+ *   }
+ * (configurável pelo painel → LiveBot → Ajustes → Cenas do OBS)
+ */
+const COUNTER_FORMATS = { morte: '💀 {n}', win: '🏆 {n}', hype: '🔥 {n}' };
+const lastCounterText = new Map();
+let lastCounterTry = 0;
+
+async function syncCounters({ force = false } = {}) {
+  if (!isEnabled()) return { ok: true, skipped: true };
+  const map = loadSceneMap();
+  const cfg = map.counters || {};
+  const jobs = Object.keys(COUNTER_FORMATS)
+    .map((key) => ({ key, source: (cfg[key]?.source || '').trim(), format: cfg[key]?.format || COUNTER_FORMATS[key] }))
+    .filter((j) => j.source);
+  if (!jobs.length) return { ok: true, skipped: true };
+  // com OBS fechado, não tenta reconectar a cada morte (no máx. 1×/30s)
+  if (!connected) {
+    if (Date.now() - lastCounterTry < 30000) return { ok: false, error: 'OBS offline' };
+    lastCounterTry = Date.now();
+  }
+  if (force) lastCounterText.clear();
+  // require tardio: evita ciclo state ↔ obs
+  const counters = require('./state').get().counters || {};
+  let fail = null;
+  for (const j of jobs) {
+    const text = String(j.format).replace(/\{n\}/g, String(counters[j.key] || 0));
+    if (lastCounterText.get(j.source) === text) continue;
+    const r = await setInputText(j.source, text);
+    if (r.ok) lastCounterText.set(j.source, text);
+    else fail = r;
+  }
+  return fail || { ok: true };
 }
 
 /**
@@ -222,6 +276,8 @@ module.exports = {
   getCurrentScene,
   setScene,
   setGameText,
+  setInputText,
+  syncCounters,
   sceneForGame,
   onGameChange,
   onBrb,
