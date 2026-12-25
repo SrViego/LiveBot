@@ -1,8 +1,9 @@
 {
   description = "LiveBot — dev shell (Node 22)";
 
-  # Mesmo nixpkgs do sistema (nixos channel rev 8623c4c20aa4ca2f5fb81510d2944066c3fb0d96).
-  inputs.nixpkgs.url = "path:/nix/store/2g1ydkkflg5kl8hb1f8js0s0p9v4gl53-source";
+  # Mesmo canal do sistema (nixos-staging usa github:nixos/nixpkgs/nixos-unstable).
+  # URL portável: não depende de um caminho do /nix/store local.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = { self, nixpkgs }:
     let
