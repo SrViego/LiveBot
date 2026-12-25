@@ -10,11 +10,14 @@ Contadores, roteiro de jogos, pedidos, metas, polls/palpites, agradecimentos, OB
 
 ```bash
 cd ~/Documentos/HallownestBots/LiveBot
+nix develop              # dev shell do flake.nix (Node 22) — ou use o Node >= 20 do sistema
 cp .env.example .env     # ou pelo painel: Knight → Ajustes
-npm install
+npm ci                   # ou: npm install
 npm start
-npm test                 # testes (node --test)
 ```
+
+O `flake.nix` usa `github:NixOS/nixpkgs/nixos-unstable` (o mesmo canal do sistema), então funciona em
+qualquer máquina com flakes — não depende de um caminho do `/nix/store` local.
 
 Mínimo no `.env`: `TWITCH_USERNAME` · `TWITCH_OAUTH` · `TWITCH_CHANNEL`.
 Com `TWITCH_CLIENT_ID` ganha polls, palpites, `!so` com jogo, follows e a moderação.
@@ -29,17 +32,17 @@ Todos podem ser ligados/desligados no painel (**Knight → Chat → Comandos**);
 | Para todos | |
 |--|--|
 | `!comandos` | lista (só o que está ligado) · mods: `!comandos mod` |
-| `!jogo` `!jogos` | jogo atual e roteiro |
+| `!jogo` `!jogos` `!dica` | jogo atual e roteiro · `!dica` mostra a dica do jogo (mod define com `!dica <texto>`) |
 | `!morte` `!win` `!stats` | contadores (mod soma +1) · `!hype` qualquer um soma |
 | `!meta` | meta + barra `███░░ 60%` |
 | `!pedido …` / `!pedidos` | pedir jogo/desafio · fila |
 | `!pix` `!apoios` | como apoiar · agradecimentos da sessão |
-| `!lurk` `!citacao` `!oi` `!uptime` `!titulo` | conversa |
+| `!lurk` `!citacao` `!oi` `!uptime` `!titulo` `!ping` `!tema` | conversa · `!ping` testa se o bot está vivo · `!tema` mostra as cores do terminal |
 | comandos próprios | `data/commands.json` (editáveis no painel) — `{user}` `{jogo}` `{meta}` `{mortes}` · `"vip": true` · `"mod": true` |
 
 | Mods | |
 |--|--|
-| `!setjogo` `!setlista A \| B` `!proximo` `!anterior` | multi-jogo (+ troca a cena do OBS) |
+| `!setjogo` `!addjogo` `!rmjogo` `!setlista A \| B` `!proximo` `!anterior` | multi-jogo (+ troca a cena do OBS) |
 | `!setmeta 50/100 reais` · `!meta+ 10` · `!meta- 5` | meta com progresso |
 | `!pedido next` / `skip` / `limpar` · `!proximopedido` | fila de pedidos |
 | `!poll Pergunta \| A \| B` · `!poll end` | enquete da Twitch |
@@ -102,6 +105,19 @@ painel (card *Token da Twitch* → *ligar renovação automática*). Com o Knigh
 
 Iniciado pelo painel, o Knight ganha um canal IPC (`src/panel-ipc.js`, sem portas): contadores, pedidos,
 "live começou" e o registro da moderação chegam/vão na hora.
+
+## Desenvolvimento, testes e CI
+
+| Comando | O que faz |
+|--|--|
+| `npm start` | Liga o Knight |
+| `npm run dev` | Liga com `node --watch` (reinicia ao salvar) |
+| `npm test` | Testes (`node --test test/*.test.js`): config do chat, catálogo/apelidos, moderação, mensagens automáticas |
+| `npm run lint` | ESLint |
+| `npm run check` | `node --check` em todos os arquivos de `src/` |
+
+O **CI** (GitHub Actions, `.github/workflows/ci.yml`) roda em todo push na `main` e em pull requests:
+`npm ci` → `npm run lint` → `npm run check` → `npm test`.
 
 ## Ficheiros
 
