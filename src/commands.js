@@ -44,14 +44,6 @@ function buildCustomMap(custom) {
   return map;
 }
 
-function buildAliasMap(custom) {
-  const map = new Map();
-  for (const [k, v] of buildCustomMap(custom)) {
-    map.set(k, v.response);
-  }
-  return map;
-}
-
 function parseMetaArg(arg) {
   // "50/100 reais" | "50 / 100" | "texto livre"
   const m = String(arg)

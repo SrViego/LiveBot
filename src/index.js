@@ -4,7 +4,7 @@
 
 require('dotenv').config();
 const tmi = require('tmi.js');
-const { resolveCommand, gameLine } = require('./commands');
+const { resolveCommand } = require('./commands');
 const state = require('./state');
 const obs = require('./obs');
 const ui = require('./console-ui');
